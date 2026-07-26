@@ -11,7 +11,23 @@ func (s *Server) handlePublish(c *Connection, args []string) RESPValue {
 	}
 	channel := args[0]
 	message := args[1]
-	count := s.publishToSubscribers(channel, message, c)
+
+	// Hitung subscriber dulu (sync)
+	s.subscribeMu.RLock()
+	subscribers := s.subscribers[channel]
+	count := len(subscribers)
+	s.subscribeMu.RUnlock()
+
+	if count > 0 {
+		go func() {
+			for _, sub := range subscribers {
+				if sub == c {
+					continue
+				}
+				sub.SendMessage(channel, message)
+			}
+		}()
+	}
 
 	return RESPValue{
 		Type: Integer,
@@ -176,23 +192,4 @@ func (s *Server) cleanupSubscribers(conn *Connection) {
 	for _, channel := range channels {
 		s.removeSubscriber(channel, conn)
 	}
-}
-
-// publishToSubscribers mengirim pesan ke semua subscriber
-func (s *Server) publishToSubscribers(channel, message string, sender *Connection) int {
-	s.subscribeMu.RLock()
-	subscribers := s.subscribers[channel]
-	s.subscribeMu.RUnlock()
-
-	count := 0
-	for _, sub := range subscribers {
-		// Jangan kirim ke pengirim (Redis behavior)
-		if sub == sender {
-			continue
-		}
-		// Kirim pesan ke subscriber
-		sub.SendMessage(channel, message)
-		count++
-	}
-	return count
 }

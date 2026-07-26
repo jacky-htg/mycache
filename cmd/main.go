@@ -114,6 +114,7 @@ func main() {
 	srv.RegisterHandler("RPOP", h.RPop)
 	srv.RegisterHandler("LRANGE", h.LRange)
 	srv.RegisterHandler("LLEN", h.LLen)
+	srv.RegisterHandler("BRPOP", h.BRPop)
 
 	// Set commands
 	srv.RegisterHandler("SADD", h.SAdd)

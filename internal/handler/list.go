@@ -4,6 +4,7 @@ package handler
 import (
 	"pendem/internal/server"
 	"strconv"
+	"time"
 )
 
 // LPUSH key value [value ...]
@@ -196,5 +197,59 @@ func (h *Handler[V]) LLen(args []string) server.RESPValue {
 	return server.RESPValue{
 		Type: server.Integer,
 		Int:  int64(list.LLen()),
+	}
+}
+
+// BRPOP key [key ...] timeout - Blocking RPOP
+func (h *Handler[V]) BRPop(args []string) server.RESPValue {
+	if len(args) < 2 {
+		return server.RESPValue{
+			Type: server.Error,
+			Str:  "ERR wrong number of arguments for 'brpop' command",
+		}
+	}
+
+	// Parse timeout
+	timeout, err := strconv.Atoi(args[len(args)-1])
+	if err != nil {
+		return server.RESPValue{
+			Type: server.Error,
+			Str:  "ERR value is not an integer or out of range",
+		}
+	}
+
+	keys := args[:len(args)-1]
+	deadline := time.Now().Add(time.Duration(timeout) * time.Second)
+
+	for {
+		// Try each key
+		for _, key := range keys {
+			list, exists := h.cache.GetList(key)
+			if !exists {
+				continue
+			}
+			val, found := list.RPop()
+			if found {
+				// Return [key, value]
+				return server.RESPValue{
+					Type: server.Array,
+					Array: []server.RESPValue{
+						{Type: server.BulkString, Str: key},
+						{Type: server.BulkString, Str: val},
+					},
+				}
+			}
+		}
+
+		// Check timeout
+		if time.Now().After(deadline) {
+			return server.RESPValue{
+				Type:  server.Array,
+				Array: []server.RESPValue{},
+			}
+		}
+
+		// Wait before retrying
+		time.Sleep(100 * time.Millisecond)
 	}
 }
