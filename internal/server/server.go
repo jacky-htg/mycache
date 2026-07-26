@@ -27,6 +27,9 @@ type Server struct {
 
 	watchers  map[string][]*Connection // key → list of connections
 	watcherMu sync.RWMutex
+
+	subscribers map[string][]*Connection
+	subscribeMu sync.RWMutex
 }
 
 // CommandHandler adalah fungsi untuk menangani perintah
@@ -35,14 +38,15 @@ type CommandHandler func(args []string) RESPValue
 // Konstruktior: NewServer membuat instance server baru
 func NewServer(addr string, log *log.Logger) *Server {
 	s := &Server{
-		addr:       addr,
-		logger:     log,
-		config:     config.DefaultConfig().Server,
-		handlers:   make(map[string]CommandHandler),
-		activeConn: 0,
-		quit:       make(chan struct{}),
-		closed:     false,
-		watchers:   make(map[string][]*Connection),
+		addr:        addr,
+		logger:      log,
+		config:      config.DefaultConfig().Server,
+		handlers:    make(map[string]CommandHandler),
+		activeConn:  0,
+		quit:        make(chan struct{}),
+		closed:      false,
+		watchers:    make(map[string][]*Connection),
+		subscribers: make(map[string][]*Connection),
 	}
 
 	return s
@@ -256,25 +260,30 @@ func (s *Server) processCommandWithTx(c *Connection, value *RESPValue) RESPValue
 	cmd, args := s.parseCmd(value)
 
 	if cmd == "AUTH" {
-		if s.config.RequirePass == "" {
-			return RESPValue{Type: Error, Str: "ERR Client sent AUTH, but no password is set"}
-		}
-		if len(args) != 1 {
-			return RESPValue{Type: Error, Str: "ERR wrong number of arguments for 'auth' command"}
-		}
-		if args[0] == s.config.RequirePass {
-			c.SetAuthenticated(true)
-			return RESPValue{Type: SimpleString, Str: "OK"}
-		}
-		go func() {
-			time.Sleep(50 * time.Millisecond)
-			c.Close()
-		}()
-		return RESPValue{Type: Error, Str: "ERR invalid password"}
+		return s.handleAuth(c, args)
 	}
 
 	if s.config.RequirePass != "" && !c.IsAuthenticated() {
 		return RESPValue{Type: Error, Str: "NOAUTH Authentication required."}
+	}
+
+	if cmd == "PUBLISH" {
+		return s.handlePublish(c, args)
+	}
+
+	if c.IsSubscribeMode() {
+		if cmd == "UNSUBSCRIBE" {
+			// UNSUBSCRIBE di-handle di handlePubsub
+			return s.handleUnsubscribe(c, args)
+		}
+		return RESPValue{
+			Type: Error,
+			Str:  "ERR only UNSUBSCRIBE command allowed in subscribe mode",
+		}
+	}
+
+	if cmd == "SUBSCRIBE" {
+		return s.handleSubscribe(c, args)
 	}
 
 	result, cmd, args, isTxCmd := s.handleTxCmd(c, value)
@@ -297,6 +306,7 @@ func (s *Server) handleConnection(conn net.Conn) {
 	defer func() {
 		c.Close()
 		s.cleanupWatchers(c)
+		s.cleanupSubscribers(c)
 		// Kurangi counter aktif koneksi
 		atomic.AddInt32(&s.activeConn, -1)
 		s.logger.Printf("Active connections: %d", atomic.LoadInt32(&s.activeConn))
@@ -345,7 +355,7 @@ func (s *Server) handleConnection(conn net.Conn) {
 		}
 
 		// Set read timeout
-		if s.config.ReadTimeout > 0 {
+		if !c.IsSubscribeMode() && s.config.ReadTimeout > 0 {
 			conn.SetReadDeadline(time.Now().Add(s.config.ReadTimeout))
 		}
 

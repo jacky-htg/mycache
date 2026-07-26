@@ -36,7 +36,7 @@ Perfect for microservices, session management, and high-throughput caching.
 | Batch Operations | ✅ | MGET, MSET, Pipeline |
 | Transaction | ✅ | MULTI, EXEC, WATCH |
 | Persistence | ✅ | JSON, RDB & AOF |
-| Pub/Sub | ⏳ | Publish/Subscribe messaging (coming soon) |
+| Pub/Sub | ✅ | Publish/Subscribe messaging |
 | Monitoring | ⏳ | Monitor performance, system, cache, connection, etc (coming soon) |
 | Clustering | ⏳ | Distributed cache support (coming soon) |
 
@@ -254,6 +254,7 @@ max_snapshots = 5
 | Sorted Set | ZADD, ZRANGE, ZREM, ZCARD, ZSCORE |
 | Batch Operation | MGET, MSET, MSETNX, Pipeline |
 | Transaction | WATCH, UNWATCH, MULTI, EXEC, DISCARD |
+| Pub/Sub | SUBSCRIBE, UNSUBSCRIBE, PUBLISH |
 
 ## 🧪 Testing
 
@@ -305,7 +306,8 @@ This project is licensed under the GNU GPL License - see the [LICENSE](LICENSE) 
 - ✅ More Data Type (Data Struct: Hash, List, Set, SortedSet)
 - ✅ Batch Operations (MGET, MSET, Pipeline)
 - ✅ Transaction Using Multi, Exec, Watch
-- ⏳ Pub/Sub
+- ✅ Pub/Sub
+- ⏳ Queue
 - ⏳ Monitoring
 - ⏳ Cluster Support
 
