@@ -26,17 +26,14 @@ Perfect for microservices, session management, and high-throughput caching.
 | TCP Server | ✅ | Concurrent connection handling with graceful shutdown |
 | In-Memory Storage | ✅ | Fast key-value storage with TTL support |
 | String Data Type | ✅ | EXISTS, GET, SET, DEL |
-| Hash Data Type | ✅ | HGET, HSET |
-| LIST Data Type | ✅ | LPUSH, RPUSH, LPOP, RPOP |
-| SET Data Type | ✅ | SADD, SREM, SMEMBERS |
-| SORTED SET Data Type | ✅ | ZADD, ZRANGE |
-| LRU Eviction | ✅ | Least Recently Used eviction policy |
+| Advance Data Structures | ✅ | Hash, List, Set, Sorted Set |
+| Eviction Roles | ✅ | LRU |
 | Sharding | ✅ | 16 shards for parallel operations |
 | TTL Support | ✅ | Time-to-live with EX and PX options |
 | Batch Operations | ✅ | MGET, MSET, Pipeline |
 | Transaction | ✅ | MULTI, EXEC, WATCH |
 | Persistence | ✅ | JSON, RDB & AOF |
-| Pub/Sub | ✅ | Publish/Subscribe messaging |
+| Realtime Messaging | ✅ | Publish/Subscribe, Queue |
 | Monitoring | ⏳ | Monitor performance, system, cache, connection, etc (coming soon) |
 | Clustering | ⏳ | Distributed cache support (coming soon) |
 
@@ -246,10 +243,10 @@ max_snapshots = 5
 
 | Category | Commands |
 |----------|----------|
-| Generic | PING, ECHO, MEMORY, MEMORY USAGE, POLICY, SCAN |
+| Generic | PING, ECHO, MEMORY, MEMORY USAGE, POLICY, SCAN, AUTH |
 | String | GET, SET, DEL, TTL, APPEND, STRLEN, EXISTS |
 | Hash | HSET, HGET, HGETALL, HDEL, HLEN, HEXISTS, HKEYS, HVALS |
-| List | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LLEN |
+| List | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LLEN, BRPPOP |
 | Set | SADD, SREM, SMEMBERS, SISMEMBER, SCARD |
 | Sorted Set | ZADD, ZRANGE, ZREM, ZCARD, ZSCORE |
 | Batch Operation | MGET, MSET, MSETNX, Pipeline |
@@ -302,12 +299,12 @@ This project is licensed under the GNU GPL License - see the [LICENSE](LICENSE) 
 - ⏳ LFU Eviction
 - ⏳ TTL Eviction
 - ✅ Sharding
-- ✅ Persistence (RDB & AOF)
+- ✅ Persistence (JSON, RDB & AOF)
 - ✅ More Data Type (Data Struct: Hash, List, Set, SortedSet)
 - ✅ Batch Operations (MGET, MSET, Pipeline)
 - ✅ Transaction Using Multi, Exec, Watch
 - ✅ Pub/Sub
-- ⏳ Queue
+- ✅ Queue
 - ⏳ Monitoring
 - ⏳ Cluster Support
 
