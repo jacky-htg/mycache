@@ -246,7 +246,7 @@ max_snapshots = 5
 | Generic | PING, ECHO, MEMORY, MEMORY USAGE, POLICY, SCAN, AUTH |
 | String | GET, SET, DEL, TTL, APPEND, STRLEN, EXISTS |
 | Hash | HSET, HGET, HGETALL, HDEL, HLEN, HEXISTS, HKEYS, HVALS |
-| List | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LLEN, BRPPOP |
+| List | LPUSH, RPUSH, LPOP, RPOP, LRANGE, LLEN, BRPOP |
 | Set | SADD, SREM, SMEMBERS, SISMEMBER, SCARD |
 | Sorted Set | ZADD, ZRANGE, ZREM, ZCARD, ZSCORE |
 | Batch Operation | MGET, MSET, MSETNX, Pipeline |
@@ -292,19 +292,7 @@ This project is licensed under the GNU GPL License - see the [LICENSE](LICENSE) 
 
 ## 🏆 Roadmap
 
-- ✅ Socket Programming
-- ✅ RESP Protocol
-- ✅ In-Memory Storage
-- ✅ LRU Eviction
-- ⏳ LFU Eviction
-- ⏳ TTL Eviction
-- ✅ Sharding
-- ✅ Persistence (JSON, RDB & AOF)
-- ✅ More Data Type (Data Struct: Hash, List, Set, SortedSet)
-- ✅ Batch Operations (MGET, MSET, Pipeline)
-- ✅ Transaction Using Multi, Exec, Watch
-- ✅ Pub/Sub
-- ✅ Queue
+- ⏳ Rule Eviction : LFU & TTL
 - ⏳ Monitoring
 - ⏳ Cluster Support
 
