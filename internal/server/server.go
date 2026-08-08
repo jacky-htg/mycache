@@ -6,6 +6,7 @@ import (
 	"log"
 	"net"
 	"pendem/internal/config"
+	"pendem/internal/monitoring"
 	"runtime"
 	"strings"
 	"sync"
@@ -30,6 +31,8 @@ type Server struct {
 
 	subscribers map[string][]*Connection
 	subscribeMu sync.RWMutex
+
+	metrics *monitoring.Metrics
 }
 
 // CommandHandler adalah fungsi untuk menangani perintah
@@ -57,6 +60,14 @@ func NewServerWithConfig(addr string, log *log.Logger, cfg config.ServerConfig) 
 	s := NewServer(addr, log)
 	s.config = cfg
 	return s
+}
+
+func (s *Server) SetMetrics(metrics *monitoring.Metrics) {
+	s.metrics = metrics
+}
+
+func (s *Server) GetMetrics() *monitoring.Metrics {
+	return s.metrics
 }
 
 // RegisterHandler mendaftarkan handler untuk perintah
@@ -97,6 +108,10 @@ func (s *Server) Start() error {
 		// Terima koneksi
 		conn, err := s.listener.Accept()
 		if err != nil {
+			if s.metrics != nil {
+				s.metrics.RecordRejected()
+			}
+
 			// Cek apakah listener sengaja ditutup
 			s.mu.Lock()
 			closed := s.closed
@@ -119,6 +134,9 @@ func (s *Server) Start() error {
 		// Cek shutdown signal sebelum menerima koneksi baru
 		select {
 		case <-s.quit:
+			if s.metrics != nil {
+				s.metrics.RecordRejected()
+			}
 			conn.Write([]byte("ERR server shutting down\n"))
 			conn.Close()
 			continue
@@ -129,6 +147,9 @@ func (s *Server) Start() error {
 		currentConn := atomic.LoadInt32(&s.activeConn)
 		if currentConn >= int32(s.config.MaxConnections) {
 			// Tolak koneksi dengan pesan error
+			if s.metrics != nil {
+				s.metrics.RecordRejected()
+			}
 			s.logger.Printf("Max connections reached (%d), rejecting connection from %s",
 				s.config.MaxConnections, conn.RemoteAddr().String())
 			conn.Write([]byte("ERR server full, maximum connections reached\n"))
@@ -258,6 +279,12 @@ func (s *Server) processCommandWithTx(c *Connection, value *RESPValue) RESPValue
 	}
 
 	cmd, args := s.parseCmd(value)
+	start := time.Now()
+	defer func() {
+		if s.metrics != nil && cmd != "" {
+			s.metrics.RecordCommand(cmd, time.Since(start))
+		}
+	}()
 
 	if cmd == "AUTH" {
 		return s.handleAuth(c, args)
@@ -286,7 +313,7 @@ func (s *Server) processCommandWithTx(c *Connection, value *RESPValue) RESPValue
 		return s.handleSubscribe(c, args)
 	}
 
-	result, cmd, args, isTxCmd := s.handleTxCmd(c, value)
+	result, isTxCmd := s.handleTxCmd(c, value, cmd, args)
 	if isTxCmd {
 		return result
 	}
@@ -296,6 +323,10 @@ func (s *Server) processCommandWithTx(c *Connection, value *RESPValue) RESPValue
 
 // handleConnection menangani satu koneksi
 func (s *Server) handleConnection(conn net.Conn) {
+	if s.metrics != nil {
+		s.metrics.RecordConnection()
+	}
+
 	// Tambahkan ke WaitGroup untuk gracefull shutdown
 	s.wg.Add(1)
 	defer s.wg.Done()
@@ -304,6 +335,9 @@ func (s *Server) handleConnection(conn net.Conn) {
 
 	// Pastikan connection ditutup saat function selesai
 	defer func() {
+		if s.metrics != nil {
+			s.metrics.RecordDisconnection()
+		}
 		c.Close()
 		s.cleanupWatchers(c)
 		s.cleanupSubscribers(c)

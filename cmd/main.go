@@ -4,11 +4,13 @@ import (
 	"flag"
 	"fmt"
 	"log"
+	"net/http"
 	"os"
 	"os/signal"
 	"pendem/internal/config"
 	"pendem/internal/engine"
 	"pendem/internal/handler"
+	"pendem/internal/monitoring"
 	"pendem/internal/persistence"
 	"pendem/internal/server"
 	"syscall"
@@ -20,30 +22,7 @@ func main() {
 	flag.StringVar(&configPath, "c", "", "path to config file (shorthand)")
 	flag.Parse()
 
-	var path string
-
-	// Priority 1: Flag
-	if configPath != "" {
-		if found, err := config.FindConfigFile(configPath); err == nil {
-			path = found
-		}
-	}
-
-	// Priority 2: Environment
-	if path == "" {
-		if envPath := os.Getenv("PENDEM_CONFIG"); envPath != "" {
-			if found, err := config.FindConfigFile(envPath); err == nil {
-				path = found
-			}
-		}
-	}
-
-	// Priority 3: Default locations (done by FindConfigFile with empty path)
-	if path == "" {
-		if found, err := config.FindConfigFile(""); err == nil {
-			path = found
-		}
-	}
+	path := findPath(configPath)
 
 	cfg, err := config.LoadConfig(path)
 	if err != nil {
@@ -53,6 +32,48 @@ func main() {
 	if err := cfg.Validate(); err != nil {
 		log.Printf("⚠️ Config validation warning: %v", err)
 	}
+
+	printBanner(cfg)
+
+	metrics := monitoring.NewMetrics()
+	log := log.New(os.Stdout, "[PENDEM] ", log.LstdFlags|log.Lshortfile)
+	cache := engine.NewCache[string](cfg.Engine, log, metrics)
+	persistence := persistence.NewManager[string](log, cache, cfg.Persistence)
+	if err := persistence.Start(); err != nil {
+		log.Printf("Warning: Failed to start persistence: %v", err)
+	}
+	defer persistence.Stop()
+
+	srv := server.NewServerWithConfig(":"+cfg.Server.Port, log, cfg.Server)
+	h := handler.NewHandler(srv, cache, persistence)
+	registerHandlers(srv, h)
+
+	srv.SetMetrics(metrics)
+	statsHandler := handler.NewStatsHandler(metrics, cache)
+	go startStatsEndpoint(statsHandler, log)
+
+	go func() {
+		if err := srv.Start(); err != nil {
+			log.Fatalf("Server error: %v", err)
+		}
+	}()
+
+	// Gracefull shutdown
+	quit := make(chan os.Signal, 1)
+	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
+
+	sig := <-quit
+	printFooter(sig)
+
+	if err := srv.Shutdown(); err != nil {
+		log.Printf("Shutdown error: %v", err)
+		os.Exit(1)
+	}
+
+	fmt.Println("\n✅ Server stopped gracefully")
+}
+
+func printBanner(cfg config.Config) {
 
 	fmt.Println("╔═══════════════════════════════════════════════════════╗")
 	fmt.Println("║                     P E N D E M                       ║")
@@ -71,17 +92,16 @@ func main() {
 	fmt.Printf("║  Authentication		: %-22s║\n", authStatus)
 	fmt.Println("╚═══════════════════════════════════════════════════════╝")
 	fmt.Println()
+}
 
-	log := log.New(os.Stdout, "[PENDEM] ", log.LstdFlags|log.Lshortfile)
-	cache := engine.NewCache[string](cfg.Engine, log)
-	persistence := persistence.NewManager[string](log, cache, cfg.Persistence)
-	if err := persistence.Start(); err != nil {
-		log.Printf("Warning: Failed to start persistence: %v", err)
-	}
-	defer persistence.Stop()
+func printFooter(sig os.Signal) {
+	fmt.Printf("\n\n╔══════════════════════════════════════════════════════╗\n")
+	fmt.Printf("║  Received signal: %-34s ║\n", sig)
+	fmt.Printf("║  Shutting down gracefully...                         ║\n")
+	fmt.Printf("╚══════════════════════════════════════════════════════╝\n")
+}
 
-	srv := server.NewServerWithConfig(":"+cfg.Server.Port, log, cfg.Server)
-	h := handler.NewHandler(srv, cache, persistence)
+func registerHandlers(srv *server.Server, h *handler.Handler[string]) {
 	srv.RegisterHandler("PING", h.Ping)
 	srv.RegisterHandler("ECHO", h.Echo)
 	srv.RegisterHandler("MEMORY", h.Memory)
@@ -134,27 +154,48 @@ func main() {
 	srv.RegisterHandler("MGET", h.MGet)
 	srv.RegisterHandler("MSET", h.MSet)
 	srv.RegisterHandler("MSETNX", h.MSetNX)
+}
 
-	go func() {
-		if err := srv.Start(); err != nil {
-			log.Fatalf("Server error: %v", err)
+func findPath(configPath string) string {
+	var path string
+
+	// Priority 1: Flag
+	if configPath != "" {
+		if found, err := config.FindConfigFile(configPath); err == nil {
+			path = found
 		}
-	}()
-
-	// Gracefull shutdown
-	quit := make(chan os.Signal, 1)
-	signal.Notify(quit, syscall.SIGINT, syscall.SIGTERM)
-
-	sig := <-quit
-	fmt.Printf("\n\n╔══════════════════════════════════════════════════════╗\n")
-	fmt.Printf("║  Received signal: %-34s ║\n", sig)
-	fmt.Printf("║  Shutting down gracefully...                         ║\n")
-	fmt.Printf("╚══════════════════════════════════════════════════════╝\n")
-
-	if err := srv.Shutdown(); err != nil {
-		log.Printf("Shutdown error: %v", err)
-		os.Exit(1)
 	}
 
-	fmt.Println("\n✅ Server stopped gracefully")
+	// Priority 2: Environment
+	if path == "" {
+		if envPath := os.Getenv("PENDEM_CONFIG"); envPath != "" {
+			if found, err := config.FindConfigFile(envPath); err == nil {
+				path = found
+			}
+		}
+	}
+
+	// Priority 3: Default locations (done by FindConfigFile with empty path)
+	if path == "" {
+		if found, err := config.FindConfigFile(""); err == nil {
+			path = found
+		}
+	}
+
+	return path
+}
+
+func startStatsEndpoint(handler *handler.StatsHandler, log *log.Logger) {
+	http.HandleFunc("/stats", handler.ServeHTTP)
+	http.HandleFunc("/health", handler.Health)
+	http.HandleFunc("/metrics", handler.PrometheusHandler)
+
+	log.Println("📊 Metrics endpoint listening on :8080")
+	log.Println("   GET /stats  - Full metrics")
+	log.Println("   GET /health - Health check")
+	log.Println("   GET /metrics - Prometheus metrics")
+
+	if err := http.ListenAndServe(":8080", nil); err != nil {
+		log.Printf("Metrics endpoint error: %v", err)
+	}
 }

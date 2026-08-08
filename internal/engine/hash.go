@@ -79,3 +79,13 @@ func (h *Hash) Values() []string {
 	}
 	return values
 }
+
+func (h *Hash) MemoryUsage() int64 {
+	h.mu.RLock()
+	defer h.mu.RUnlock()
+	total := int64(0)
+	for k, v := range h.fields {
+		total += int64(len(k)) + int64(len(v))
+	}
+	return total
+}

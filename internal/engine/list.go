@@ -102,3 +102,13 @@ func (l *List) LLen() int {
 	defer l.mu.RUnlock()
 	return l.items.Len()
 }
+
+func (l *List) MemoryUsage() int64 {
+	l.mu.RLock()
+	defer l.mu.RUnlock()
+	total := int64(0)
+	for elem := l.items.Front(); elem != nil; elem = elem.Next() {
+		total += int64(len(elem.Value.(string)))
+	}
+	return total
+}

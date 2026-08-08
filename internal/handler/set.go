@@ -74,10 +74,17 @@ func (h *Handler[V]) SMembers(args []string) server.RESPValue {
 	key := args[0]
 	set, exists := h.cache.GetSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	members := set.Members()
@@ -109,6 +116,9 @@ func (h *Handler[V]) SIsMember(args []string) server.RESPValue {
 
 	set, exists := h.cache.GetSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
@@ -116,12 +126,18 @@ func (h *Handler[V]) SIsMember(args []string) server.RESPValue {
 	}
 
 	if set.IsMember(member) {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordHit()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  1,
 		}
 	}
 
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordMiss()
+	}
 	return server.RESPValue{
 		Type: server.Integer,
 		Int:  0,
@@ -140,10 +156,17 @@ func (h *Handler[V]) SCard(args []string) server.RESPValue {
 	key := args[0]
 	set, exists := h.cache.GetSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{

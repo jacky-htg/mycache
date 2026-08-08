@@ -4,6 +4,7 @@ import (
 	"hash/fnv"
 	"log"
 	"pendem/internal/config"
+	"pendem/internal/monitoring"
 	"sync"
 	"time"
 )
@@ -12,9 +13,10 @@ type Cache[V any] struct {
 	shards    []*Shard[V]
 	numShards int
 	mu        sync.RWMutex
+	metrics   *monitoring.Metrics
 }
 
-func NewCache[V any](cfg config.EngineConfig, logger *log.Logger) *Cache[V] {
+func NewCache[V any](cfg config.EngineConfig, logger *log.Logger, metrics *monitoring.Metrics) *Cache[V] {
 	if cfg.ShardCount <= 0 {
 		cfg.ShardCount = config.DefaultConfig().Engine.ShardCount
 	}
@@ -30,7 +32,7 @@ func NewCache[V any](cfg config.EngineConfig, logger *log.Logger) *Cache[V] {
 	}
 
 	for i := 0; i < cfg.ShardCount; i++ {
-		cache.shards[i] = NewShard[V](cfg, logger)
+		cache.shards[i] = NewShard[V](cfg, logger, metrics)
 	}
 
 	go cache.cleanupLoop()
@@ -219,4 +221,20 @@ func (c *Cache[V]) Scan(cursor int, pattern string, count int) ([]string, int) {
 
 	// Selesai semua shard
 	return keys, 0
+}
+
+func (c *Cache[V]) TotalSize() int {
+	total := 0
+	for _, shard := range c.shards {
+		total += shard.TotalSize()
+	}
+	return total
+}
+
+func (c *Cache[V]) TotalMemoryUsage() int64 {
+	var total int64
+	for _, shard := range c.shards {
+		total += shard.TotalMemoryUsage()
+	}
+	return total
 }

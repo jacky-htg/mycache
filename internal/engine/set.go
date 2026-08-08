@@ -62,3 +62,13 @@ func (s *Set) Len() int {
 	defer s.mu.RUnlock()
 	return len(s.members)
 }
+
+func (s *Set) MemoryUsage() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+	total := int64(0)
+	for m := range s.members {
+		total += int64(len(m))
+	}
+	return total
+}

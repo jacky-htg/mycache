@@ -3,6 +3,7 @@ package engine
 import (
 	"log"
 	"pendem/internal/config"
+	"pendem/internal/monitoring"
 	"sync"
 	"time"
 )
@@ -15,31 +16,38 @@ type Shard[V any] struct {
 	lists      map[string]*List
 	sets       map[string]*Set
 	sortedSets map[string]*SortedSet
+	metrics    *monitoring.Metrics
 }
 
-func NewShard[V any](cfg config.EngineConfig, logger *log.Logger) *Shard[V] {
+func NewShard[V any](cfg config.EngineConfig, logger *log.Logger, metrics *monitoring.Metrics) *Shard[V] {
 	var evictor Evictor[V]
 	policy := cfg.EvictionPolicy
 	if policy == "" {
 		policy = "lru"
 	}
 
+	onEvict := func() {
+		if metrics != nil {
+			metrics.RecordEviction()
+		}
+	}
+
 	switch policy {
 	case "lru":
-		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger)
+		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger, onEvict)
 	case "lfu":
 		// Future: NewLFUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger)
 		logger.Printf("LFU not implemented yet, falling back to LRU")
-		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger)
+		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger, onEvict)
 		policy = "lru"
 	case "ttl":
 		// Future: NewTTLEvictor[V](cfg.MaxMemory, logger)
 		logger.Printf("TTL eviction not implemented yet, falling back to LRU")
-		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger)
+		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger, onEvict)
 		policy = "lru"
 	default:
 		logger.Printf("Unknown eviction policy '%s', using LRU", cfg.EvictionPolicy)
-		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger)
+		evictor = NewLRUWithMemory[V](cfg.EvictorCapacity, cfg.MaxMemory, logger, onEvict)
 		policy = "lru"
 	}
 
@@ -292,4 +300,52 @@ func (s *Shard[V]) Scan(offset int, pattern string, limit int) ([]string, int) {
 
 	nextOffset := offset + len(keys)
 	return keys, nextOffset
+}
+
+func (s *Shard[V]) TotalSize() int {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	total := s.evictor.Len()
+
+	for _, h := range s.hashes {
+		total += h.Len()
+	}
+	for _, l := range s.lists {
+		total += l.LLen()
+	}
+	for _, set := range s.sets {
+		total += set.Len()
+	}
+	for _, ss := range s.sortedSets {
+		total += ss.Len()
+	}
+
+	return total
+}
+
+func (s *Shard[V]) TotalMemoryUsage() int64 {
+	s.mu.RLock()
+	defer s.mu.RUnlock()
+
+	total := s.evictor.MemoryUsage()
+
+	for key, h := range s.hashes {
+		total += int64(len(key))
+		total += h.MemoryUsage()
+	}
+	for key, l := range s.lists {
+		total += int64(len(key))
+		total += l.MemoryUsage()
+	}
+	for key, set := range s.sets {
+		total += int64(len(key))
+		total += set.MemoryUsage()
+	}
+	for key, ss := range s.sortedSets {
+		total += int64(len(key))
+		total += ss.MemoryUsage()
+	}
+
+	return total
 }

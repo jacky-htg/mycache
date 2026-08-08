@@ -18,6 +18,9 @@ func (h *Handler[V]) Get(args []string) server.RESPValue {
 	key := args[0]
 	val, found := h.cache.Get(key)
 	if !found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		// Redis returns null bulk string for non-existent key
 		return server.RESPValue{
 			Type:   server.BulkString,
@@ -26,6 +29,9 @@ func (h *Handler[V]) Get(args []string) server.RESPValue {
 		}
 	}
 
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
+	}
 	return server.RESPValue{
 		Type: server.BulkString,
 		Str:  val,
@@ -44,6 +50,16 @@ func (h *Handler[V]) Exists(args []string) server.RESPValue {
 	for _, key := range args {
 		if h.cache.HasKey(key) {
 			count++
+		}
+	}
+
+	if count > 0 {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordHit()
+		}
+	} else {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
 		}
 	}
 
@@ -127,6 +143,14 @@ func (h *Handler[V]) TTL(args []string) server.RESPValue {
 	key := args[0]
 	ttl := h.cache.TTL(key)
 
+	if h.server.GetMetrics() != nil {
+		if ttl == -2 {
+			h.server.GetMetrics().RecordMiss()
+		} else {
+			h.server.GetMetrics().RecordHit()
+		}
+	}
+
 	return server.RESPValue{
 		Type: server.Integer,
 		Int:  ttl,
@@ -149,6 +173,13 @@ func (h *Handler[V]) Append(args []string) server.RESPValue {
 	newVal := value
 	if exists {
 		newVal = oldVal + value
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordHit()
+		}
+	} else {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 	}
 
 	h.cache.Set(key, newVal, 0)
@@ -175,12 +206,18 @@ func (h *Handler[V]) Strlen(args []string) server.RESPValue {
 	key := args[0]
 	val, exists := h.cache.Get(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
 		}
 	}
 
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
+	}
 	return server.RESPValue{
 		Type: server.Integer,
 		Int:  int64(len(val)),

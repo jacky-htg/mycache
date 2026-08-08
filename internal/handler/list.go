@@ -69,6 +69,9 @@ func (h *Handler[V]) LPop(args []string) server.RESPValue {
 	key := args[0]
 	list, exists := h.cache.GetList(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
@@ -78,11 +81,18 @@ func (h *Handler[V]) LPop(args []string) server.RESPValue {
 
 	val, found := list.LPop()
 	if !found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
 			IsNull: true,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	if h.persistenceMgr != nil {
@@ -107,6 +117,9 @@ func (h *Handler[V]) RPop(args []string) server.RESPValue {
 	key := args[0]
 	list, exists := h.cache.GetList(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
@@ -116,11 +129,18 @@ func (h *Handler[V]) RPop(args []string) server.RESPValue {
 
 	val, found := list.RPop()
 	if !found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
 			IsNull: true,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	if h.persistenceMgr != nil {
@@ -155,10 +175,17 @@ func (h *Handler[V]) LRange(args []string) server.RESPValue {
 
 	list, exists := h.cache.GetList(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	items := list.LRange(start, stop)
@@ -188,10 +215,17 @@ func (h *Handler[V]) LLen(args []string) server.RESPValue {
 	key := args[0]
 	list, exists := h.cache.GetList(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{
@@ -226,10 +260,16 @@ func (h *Handler[V]) BRPop(args []string) server.RESPValue {
 		for _, key := range keys {
 			list, exists := h.cache.GetList(key)
 			if !exists {
+				if h.server.GetMetrics() != nil {
+					h.server.GetMetrics().RecordMiss()
+				}
 				continue
 			}
 			val, found := list.RPop()
 			if found {
+				if h.server.GetMetrics() != nil {
+					h.server.GetMetrics().RecordHit()
+				}
 				// Return [key, value]
 				return server.RESPValue{
 					Type: server.Array,
@@ -237,6 +277,10 @@ func (h *Handler[V]) BRPop(args []string) server.RESPValue {
 						{Type: server.BulkString, Str: key},
 						{Type: server.BulkString, Str: val},
 					},
+				}
+			} else {
+				if h.server.GetMetrics() != nil {
+					h.server.GetMetrics().RecordMiss()
 				}
 			}
 		}

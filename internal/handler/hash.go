@@ -61,6 +61,9 @@ func (h *Handler[V]) HGet(args []string) server.RESPValue {
 
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
@@ -70,11 +73,18 @@ func (h *Handler[V]) HGet(args []string) server.RESPValue {
 
 	val, found := hash.Get(field)
 	if !found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
 			IsNull: true,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{
@@ -95,6 +105,9 @@ func (h *Handler[V]) HGetAll(args []string) server.RESPValue {
 	key := args[0]
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
@@ -112,6 +125,10 @@ func (h *Handler[V]) HGetAll(args []string) server.RESPValue {
 			Type: server.BulkString,
 			Str:  value,
 		})
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{
@@ -169,10 +186,17 @@ func (h *Handler[V]) HLen(args []string) server.RESPValue {
 	key := args[0]
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{
@@ -195,6 +219,9 @@ func (h *Handler[V]) HExists(args []string) server.RESPValue {
 
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
@@ -203,10 +230,17 @@ func (h *Handler[V]) HExists(args []string) server.RESPValue {
 
 	_, found := hash.Get(field)
 	if found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordHit()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  1,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordMiss()
 	}
 
 	return server.RESPValue{
@@ -227,10 +261,17 @@ func (h *Handler[V]) HKeys(args []string) server.RESPValue {
 	key := args[0]
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	keys := hash.Keys()
@@ -260,10 +301,17 @@ func (h *Handler[V]) HVals(args []string) server.RESPValue {
 	key := args[0]
 	hash, exists := h.cache.GetHash(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	values := hash.Values()

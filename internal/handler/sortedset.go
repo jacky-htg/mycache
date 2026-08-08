@@ -66,6 +66,9 @@ func (h *Handler[V]) ZRange(args []string) server.RESPValue {
 	stop, err2 := strconv.Atoi(args[2])
 
 	if err1 != nil || err2 != nil {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Error,
 			Str:  "ERR value is not an integer or out of range",
@@ -79,10 +82,17 @@ func (h *Handler[V]) ZRange(args []string) server.RESPValue {
 
 	ss, exists := h.cache.GetSortedSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:  server.Array,
 			Array: []server.RESPValue{},
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	members := ss.Range(start, stop)
@@ -155,10 +165,17 @@ func (h *Handler[V]) ZCard(args []string) server.RESPValue {
 	key := args[0]
 	ss, exists := h.cache.GetSortedSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type: server.Integer,
 			Int:  0,
 		}
+	}
+
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{
@@ -181,6 +198,9 @@ func (h *Handler[V]) ZScore(args []string) server.RESPValue {
 
 	ss, exists := h.cache.GetSortedSet(key)
 	if !exists {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
@@ -190,11 +210,17 @@ func (h *Handler[V]) ZScore(args []string) server.RESPValue {
 
 	score, found := ss.Score(member)
 	if !found {
+		if h.server.GetMetrics() != nil {
+			h.server.GetMetrics().RecordMiss()
+		}
 		return server.RESPValue{
 			Type:   server.BulkString,
 			Str:    "",
 			IsNull: true,
 		}
+	}
+	if h.server.GetMetrics() != nil {
+		h.server.GetMetrics().RecordHit()
 	}
 
 	return server.RESPValue{

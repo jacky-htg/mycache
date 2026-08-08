@@ -34,7 +34,7 @@ Perfect for microservices, session management, and high-throughput caching.
 | Transaction | ✅ | MULTI, EXEC, WATCH |
 | Persistence | ✅ | JSON, RDB & AOF |
 | Realtime Messaging | ✅ | Publish/Subscribe, Queue |
-| Monitoring | ⏳ | Monitor performance, system, cache, connection, etc (coming soon) |
+| Monitoring | ✅ | Monitor health, performance, system, cache, connection, metrics, etc |
 | Clustering | ⏳ | Distributed cache support (coming soon) |
 
 ## 🚀 Quick Start
@@ -293,7 +293,6 @@ This project is licensed under the GNU GPL License - see the [LICENSE](LICENSE) 
 ## 🏆 Roadmap
 
 - ⏳ Rule Eviction : LFU & TTL
-- ⏳ Monitoring
 - ⏳ Cluster Support
 
 🏺 Pendem - Cache Server yang Kokoh Seperti Tanah

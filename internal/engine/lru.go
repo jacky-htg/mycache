@@ -12,6 +12,7 @@ type LRU[V any] struct {
 	items      map[string]*list.Element
 	order      *list.List
 	logger     *log.Logger
+	onEvict    func()
 }
 
 type lruEntry[V any] struct {
@@ -29,7 +30,7 @@ func NewLRU[V any](capacity int) *LRU[V] {
 	}
 }
 
-func NewLRUWithMemory[V any](capacity int, maxMemory int64, logger *log.Logger) *LRU[V] {
+func NewLRUWithMemory[V any](capacity int, maxMemory int64, logger *log.Logger, onEvict func()) *LRU[V] {
 	return &LRU[V]{
 		capacity:   capacity,
 		maxMemory:  maxMemory,
@@ -37,6 +38,7 @@ func NewLRUWithMemory[V any](capacity int, maxMemory int64, logger *log.Logger) 
 		items:      make(map[string]*list.Element),
 		order:      list.New(),
 		logger:     logger,
+		onEvict:    onEvict,
 	}
 }
 
@@ -155,6 +157,10 @@ func (l *LRU[V]) removeOldest() {
 		l.currentMem -= entry.size
 		l.order.Remove(elem)
 		delete(l.items, entry.key)
+
+		if l.onEvict != nil {
+			l.onEvict()
+		}
 
 		if l.logger != nil {
 			l.logger.Printf("LRU evicted: key=%s, size=%d bytes",

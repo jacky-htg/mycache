@@ -87,3 +87,13 @@ func (ss *SortedSet) Score(member string) (float64, bool) {
 	score, exists := ss.members[member]
 	return score, exists
 }
+
+func (ss *SortedSet) MemoryUsage() int64 {
+	ss.mu.RLock()
+	defer ss.mu.RUnlock()
+	total := int64(0)
+	for m := range ss.members {
+		total += int64(len(m)) + 8 // 8 bytes for float64 score
+	}
+	return total
+}

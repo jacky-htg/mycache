@@ -1,29 +1,27 @@
 package server
 
-func (s *Server) handleTxCmd(conn *Connection, value *RESPValue) (RESPValue, string, []string, bool) {
+func (s *Server) handleTxCmd(conn *Connection, value *RESPValue, cmd string, args []string) (RESPValue, bool) {
 	if len(value.Array) < 1 {
-		return *value, "", nil, false
+		return *value, false
 	}
-
-	cmd, args := s.parseCmd(value)
 
 	switch cmd {
 	case "MULTI":
-		return s.handleMulti(conn, args), cmd, args, true
+		return s.handleMulti(conn, args), true
 	case "WATCH":
-		return s.handleWatch(conn, args), cmd, args, true
+		return s.handleWatch(conn, args), true
 	case "UNWATCH":
-		return s.handleUnwatch(conn, args), cmd, args, true
+		return s.handleUnwatch(conn, args), true
 	case "EXEC":
 		keys := s.extractKeys(cmd, args)
 		s.removeWatcherByKeys(keys, conn)
 
-		return s.handleExec(conn, args), cmd, args, true
+		return s.handleExec(conn, args), true
 	case "DISCARD":
 		keys := s.extractKeys(cmd, args)
 		s.removeWatcherByKeys(keys, conn)
 
-		return s.handleDiscard(conn, args), cmd, args, true
+		return s.handleDiscard(conn, args), true
 	}
 
 	if conn.inTransaction {
@@ -35,10 +33,10 @@ func (s *Server) handleTxCmd(conn *Connection, value *RESPValue) (RESPValue, str
 		return RESPValue{
 			Type: SimpleString,
 			Str:  "QUEUED",
-		}, cmd, args, true
+		}, true
 	}
 
-	return *value, "", nil, false
+	return *value, false
 }
 
 func (s *Server) handleMulti(conn *Connection, args []string) RESPValue {

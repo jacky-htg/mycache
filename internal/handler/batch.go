@@ -17,12 +17,18 @@ func (h *Handler[V]) MGet(args []string) server.RESPValue {
 	for i, key := range args {
 		val, found := h.cache.Get(key)
 		if !found {
+			if h.server.GetMetrics() != nil {
+				h.server.GetMetrics().RecordMiss()
+			}
 			result[i] = server.RESPValue{
 				Type:   server.BulkString,
 				Str:    "",
 				IsNull: true,
 			}
 		} else {
+			if h.server.GetMetrics() != nil {
+				h.server.GetMetrics().RecordHit()
+			}
 			result[i] = server.RESPValue{
 				Type: server.BulkString,
 				Str:  val,

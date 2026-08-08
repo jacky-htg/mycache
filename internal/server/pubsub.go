@@ -12,6 +12,10 @@ func (s *Server) handlePublish(c *Connection, args []string) RESPValue {
 	channel := args[0]
 	message := args[1]
 
+	if s.metrics != nil {
+		s.metrics.RecordPublish()
+	}
+
 	// Hitung subscriber dulu (sync)
 	s.subscribeMu.RLock()
 	subscribers := s.subscribers[channel]
@@ -146,6 +150,10 @@ func (s *Server) removeSubscriber(channel string, conn *Connection) {
 	s.subscribeMu.Lock()
 	defer s.subscribeMu.Unlock()
 
+	if s.metrics != nil {
+		s.metrics.RecordUnsubscribe()
+	}
+
 	s.removeSubscriberUnsafe(channel, conn)
 }
 
@@ -171,6 +179,10 @@ func (s *Server) removeSubscriberUnsafe(channel string, conn *Connection) {
 func (s *Server) addSubscriber(channel string, conn *Connection) {
 	s.subscribeMu.Lock()
 	defer s.subscribeMu.Unlock()
+
+	if s.metrics != nil {
+		s.metrics.RecordSubscribe()
+	}
 
 	// Remove existing subscriber for this connection
 	// Menggunakan unsafe karena sudah dilock di sini untuk mencegah deadlock

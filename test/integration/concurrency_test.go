@@ -9,6 +9,7 @@ import (
 	"pendem/internal/config"
 	"pendem/internal/engine"
 	"pendem/internal/handler"
+	"pendem/internal/monitoring"
 	"pendem/internal/server"
 	"sync"
 	"sync/atomic"
@@ -21,9 +22,10 @@ import (
 // ============================================
 
 func setupTestServer() (*server.Server, *engine.Cache[string], string) {
+	metrics := monitoring.NewMetrics()
 	log := log.New(os.Stdout, "PENDEM:", log.LstdFlags|log.Lshortfile)
 	// Create cache
-	cache := engine.NewCache[string](config.DefaultConfig().Engine, log)
+	cache := engine.NewCache[string](config.DefaultConfig().Engine, log, metrics)
 
 	// Create server
 	cfg := config.ServerConfig{
@@ -34,6 +36,7 @@ func setupTestServer() (*server.Server, *engine.Cache[string], string) {
 	}
 
 	srv := server.NewServerWithConfig(":16378", log, cfg) // Use different port
+	srv.SetMetrics(metrics)
 
 	// Register handlers
 	h := handler.NewHandler[string](srv, cache, nil)
